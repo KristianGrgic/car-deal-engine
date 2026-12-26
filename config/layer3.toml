@@ -1,0 +1,31 @@
+# Starting values for Layer 3, "MOT defect record versus similar cars".
+# Sources: docs/PROJECT_BRIEF.md section 4 and docs/decisions.md. Log every change there.
+
+[tests]
+class_id = 4                          # cars, but also small vans, taxis, ambulances, motor caravans
+types = ["NT"]                        # normal tests, no retests
+results = ["P", "F", "PRS"]
+mileage_above = 0                     # 0 means no reading
+mileage_below = 500000
+unknown_first_use_date = 1971-01-01   # DVSA placeholder for "unknown"
+
+[groups]
+mileage_band_width = 20000
+mileage_band_top = 160000             # this band is "160,000 and over"
+engine_bucket_cc = 100
+
+[fuel_aliases]                        # full names that the data uses beside the two-letter codes
+"HYBRID ELECTRIC (CLEAN)" = "HY"
+"ELECTRIC" = "EL"
+
+[serious]
+item_types = ["F", "P"]               # failed, and failed but fixed at the station
+core_group_ids = [20003, 20106, 20218, 20310, 20385]  # brakes, steering, suspension, body/structure, noise/emissions/leaks
+
+[score]
+k = 50                                # weight of the make's ratio in R_adj
+range_z = 1.96                        # 95% range
+fewer_at_or_below = 0.8
+more_at_or_above = 1.25
+min_tests = 20000
+min_observed = 100

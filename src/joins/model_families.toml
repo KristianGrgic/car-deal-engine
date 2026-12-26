@@ -1,0 +1,29 @@
+# Model families for Layer 3 (docs/decisions.md, decision 8).
+# A test belongs to a family when the make is equal and the model is the family name, or
+# starts with the family name and a space. The word right after the family name must not
+# be in `exclude`: those names are different cars or vans.
+
+[[families]]
+make = "FORD"
+family = "FIESTA"
+exclude = ["COURIER", "VAN"]
+
+[[families]]
+make = "VOLKSWAGEN"
+family = "GOLF"
+exclude = ["SV", "PLUS", "SPORTSVAN", "CADDY"]
+
+[[families]]
+make = "VAUXHALL"
+family = "CORSA"
+exclude = ["VAN"]
+
+[[families]]
+make = "NISSAN"
+family = "QASHQAI"
+exclude = ["+2"]
+
+[[families]]
+make = "TOYOTA"
+family = "YARIS"
+exclude = ["CROSS", "VERSO"]
