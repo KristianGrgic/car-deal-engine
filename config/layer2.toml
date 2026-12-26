@@ -1,0 +1,22 @@
+# Starting values for Layer 2 version 0, "fair price from similar cars".
+# Sources: docs/PROJECT_BRIEF.md section 4 and docs/decisions.md. Log every change there.
+
+[similar]
+year_window = 1                    # registration year, plus or minus
+mileage_window = 10000             # miles, plus or minus
+engine_bucket_cc = 100             # same definition as in config/layer3.toml
+no_engine_fuels = ["Electric"]     # fuels without an engine size, in the price source's spelling
+
+[verdict]
+unusually_cheap_gap = -0.15
+
+[no_verdict]
+min_similar = 20
+max_spread = 0.25                  # (P75 - P25) / P50
+min_price = 1500
+max_price = 50000
+max_age_years = 15
+
+[trial]                            # docs/decisions.md, decision 16
+rows_per_call = 10
+mileage_bands = [[0, 29999], [30000, 59999], [60000, 99999], [100000, 200000]]

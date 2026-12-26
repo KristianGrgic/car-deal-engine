@@ -1,0 +1,31 @@
+# MarketCheck's names for the five model families of Layer 3 (docs/decisions.md, decision 8).
+# `family` is our name in src/joins/model_families.toml. `make` and `models` are MarketCheck's
+# spellings: the model names that belong to the family.
+# Names seen in the MarketCheck sandbox on 26 December 2026 and confirmed on the live service
+# on 27 December 2026 (docs/data-notes.md, sections 10.8 and 10.10).
+# Left out on purpose, as in decision 8: Golf SV, Golf Plus, Yaris Cross, Yaris Verso, GR Yaris.
+
+[[families]]
+family = "FIESTA"
+make = "Ford"
+models = ["Fiesta"]
+
+[[families]]
+family = "GOLF"
+make = "Volkswagen"
+models = ["Golf", "Golf GTI", "Golf R", "Golf R32"]
+
+[[families]]
+family = "CORSA"
+make = "Vauxhall"
+models = ["Corsa"]
+
+[[families]]
+family = "QASHQAI"
+make = "Nissan"
+models = ["Qashqai"]
+
+[[families]]
+family = "YARIS"
+make = "Toyota"
+models = ["Yaris"]

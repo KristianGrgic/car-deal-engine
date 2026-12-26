@@ -242,3 +242,207 @@ All confirmed on the converted Parquet files. "Layer 3 tests" below means class 
 - Share of class 4 normal tests with mileage 0 or blank, and the spread of mileage values.
 - How model names look for cars (one name per family, or many trim variants).
 - How often one vehicle has more than one Normal test in a year.
+
+## 10. MarketCheck UK (read from the public pages on 26 December 2026)
+
+No account exists and no call was made when this was written. Status words in this section:
+**docs** = stated on MarketCheck's public pages. **to check** = not stated, the first real
+call must show it.
+
+Sources: `https://marketcheck.uk/pricing`, `https://www.marketcheck.com/uk/terms-of-service`
+(last updated 5 November 2026), `https://www.marketcheck.com/uk/support/faqs`, and under
+`https://docs.marketcheck.com/`: `uk/docs/api/cars/inventory/inventory-search`,
+`uk/docs/api/cars/vehicle-listing/car-listing`, `uk/docs/api/cars/inventory/past-inventory-search`,
+`docs/get-started/api/quota-and-rate-limits`, `docs/get-started/api/sandbox`.
+
+### 10.1 Terms that shape the build
+
+- Use must be tied to a live query or a user-driven interaction (section 3).
+- The data may not be used to create independent or persistent datasets outside the service
+  (section 4). No caching, storing or indexing of substantial portions outside normal
+  application use, and no systematic extraction into a standalone database (section 5a).
+  The terms do not define "substantial" and state no allowance for temporary caching.
+- No product that competes with or approximates their data products (section 5b). No
+  training of machine-learning models and no derived training data (section 5c).
+- Integration into a commercial product may require a separate written enterprise
+  agreement. MarketCheck alone decides (section 6).
+- MarketCheck may monitor for systematic querying and may suspend or end access without
+  notice (section 8). After that, all use of the data must stop.
+- Statistics derived from the data are not addressed.
+
+### 10.2 Where the ads come from
+
+- MarketCheck crawls more than 10,000 UK dealer and private-seller websites daily. The docs
+  say no aggregator or classified sites; the FAQ lists classified platforms. Unresolved.
+- "Sold" ads (the `recents` endpoint, last 90 days) are inferred from an ad disappearing.
+  The price is the last advertised price, not a sale price.
+
+### 10.3 Quota and price
+
+- Docs: Free plan, 500 calls a month, 5 requests a second. UK pricing page: Starter, £0 plus
+  data fees, 1,000 one-time calls, 25 requests a second. The two pages disagree.
+- Price per search call: £0.012 (Starter), £0.008 (Growth, £249 a month), £0.006 (Scale, £599
+  a month). The sign-up asks for a card.
+- Whether a call with statistics or facets counts as one call: not stated. **To check.**
+- Response headers report the limits: `RateLimit-Limit`, `RateLimit-Remaining`,
+  `RateLimit-Reset-Time`, `Quota-Limit`, `Quota-Remaining`, `Quota-Reset-Time`, `Retry-After`.
+
+### 10.4 Search request (docs)
+
+`GET https://api.marketcheck.com/v2/search/car/uk/active`. The key travels as the query
+parameter `api_key`, so a request address contains the key and must never be printed or logged.
+
+| Parameter | Format | Note |
+|---|---|---|
+| `make`, `model`, `fuel_type` | text; a comma means "any of these" | Case-insensitive. The docs recommend exact values from facets |
+| `variant` | text | `trim` is an alias |
+| `engine_size` | litres, for example `2.0` | |
+| `engine_size_range` | `min-max`, litres | |
+| `year`, `year_range` | model year | Not the registration year |
+| `vehicle_registration_date_range` | `YYYYMMDD-YYYYMMDD` | Use this for the registration year |
+| `miles_range`, `price_range` | `min-max` | |
+| `write_off_category`, `exclude_write_off_category` | `Category A`, `B`, `S`, `N` | |
+| `dedup` | boolean | The default is stated as both true and false. Set it explicitly |
+| `rows` | default 10, most 50 | Above 50 it silently becomes 10 |
+| `start` | offset from 0 | HTTP 422 past the paging limit |
+| `sort_by`, `sort_order` | field, `asc` or `desc` | Default without a location: `last_seen` descending. An invalid field silently falls back to the default |
+| `stats` | fields separated by commas, for example `price` | With `rows=0` the answer holds statistics and no ads |
+| `facets` | `field\|offset\|limit\|min_count`, separated by commas | Limit default 20, most 1,000 |
+
+The search has no `seller_type` filter and no way to exclude a model name.
+
+### 10.5 Search response (docs)
+
+- Top-level keys: `num_found`, `listings`, `facets`, `stats`, `range_facets`.
+- The listing fields are documented for the single-listing endpoint. That a search returns
+  the same shape is an assumption. **To check.**
+- Fields of interest: `id`, `price` (GBP), `miles`, `vehicle_registration_date` ("ISO format",
+  exact pattern not stated), `seller_type` (`dealer`, `fsbo`, `auction`), `inventory_type`
+  (`new`, `used`), and inside `build`: `make`, `model`, `variant`, `trim`, `fuel_type`
+  (examples: `Petrol`, `Diesel`, `Electric`, `Petrol Electric Hybrid`), `transmission`,
+  `body_type`, `powertrain_type`, `year` (model year).
+- Fields the client keeps in memory (`keep_listing_fields` in `config/marketcheck.toml`):
+  `price`, `miles`, `vehicle_registration_date`, `write_off_category` and the whole of `build`.
+  Everything else is dropped on arrival. No answer is saved to disk (decision 12).
+- Personal or seller data in a listing, none of which we keep: `vehicle_registration_mark`
+  (the plate), `dealer` (name, phone, `seller_email`, address), `car_location` (`seller_name`,
+  address), `mc_dealership`, `vdp_url` (link to the ad), `media` (photos),
+  `extra.seller_comments`, `stock_no`.
+- Statistics: `stats.price` holds `count`, `missing`, `min`, `max`, `mean`, `median`, `sum`,
+  `stddev`, `sum_of_squares` and `percentiles` (5, 25, 50, 75, 90, 95, 99). How the
+  percentiles are keyed (`"25"` or `"25.0"`) is not stated. **To check.**
+- Facets: `facets.<field>` is a list of `{"item": ..., "count": ...}`.
+- With `rows=0`, `listings` may be an empty list or absent. Not stated.
+- Errors: body `{"code": ..., "message": ...}`. 401 bad key. 403 access denied, or a sandbox
+  key on the live host. 400 invalid parameter. 422 paging past the limit. 429 with the
+  message "API rate limit exceeded" or "Monthly API quota exhausted". Also 500, 502, 503.
+
+Gaps, all **to check** with the first real call:
+
+- The engine size of a listing. The UK listing fields name none. The US docs use
+  `build.engine_displacement`, in litres.
+- The write-off category of a listing. It is documented only as a filter and a facet.
+- How hybrids are named (mild, full, plug-in).
+- An import marker does not exist anywhere in the documented fields.
+
+### 10.6 Sandbox (docs)
+
+Host `api.sandbox.marketcheck.com`, keys that start with `mc_test_`, about 90,000 sample UK
+listings, 100,000 calls a month, same response format. It needs an account. Its data must
+not be shown to users or used for business decisions.
+
+### 10.7 What this changes against the brief
+
+1. The terms forbid a stored set of ads and model training. Layer 2 version 1 cannot be
+   built on this source. The price test and the deal test (brief section 6) assume stored
+   ads and get harder.
+2. No import marker: the "no verdict for imports" rule cannot be applied.
+3. A "sold" price is the last advertised price.
+4. The number of free calls (500 a month or 1,000 once) stays unresolved until the account shows it.
+
+### 10.8 Seen on the sandbox (26 December 2026, confirmed)
+
+The account exists since 26 December 2026. These facts come from about 20 questions to the
+sandbox (sample data, free). Nothing was saved. They are **confirmed** for the sandbox; the
+docs say the live service uses the same format.
+
+- Top-level keys: `num_found`, `listings`, plus `stats` or `facets` when asked. With `rows=0`,
+  `listings` is present as an empty list.
+- Engine size of an ad: `build.engine_size`, in litres, as a number (`1`, `1.2`, `1.6`).
+  `build.engine` is a free text such as `1.0 100ps Ecoboost-h E6`.
+- `engine_size_range` works with litres and three decimals: `0.95-1.049` gave 83 cars where the
+  same question without it gave 99.
+- Write-off: `write_off_category` is a top-level field of an ad. It is present only on
+  written-off ads. Its values are `S` and `N`, not `Category S`. The filter takes `S` too;
+  `Category S` finds nothing.
+- `vehicle_registration_date` looks like `2022-11-07T00:00:00.000Z`.
+- `price` is missing on some ads (34 of 1,585 Fiestas). `miles` and `price` are whole numbers.
+- Statistics: `stats.price.count` and `stats.price.percentiles` with the keys `"5.0"`, `"25.0"`,
+  `"50.0"`, `"75.0"`, `"90.0"`, `"95.0"`, `"99.0"`. With no matching car, `count` is 0 and every
+  percentile is null.
+- Facets: `facets.<field>` is a list of `{"item", "count"}`. Engine size facets are text and
+  not uniform (`1.0 L`, `1 L`, `1.20 L`), so the range filter is the safe way to ask.
+- Several model names in one question work: `model=Fiesta,Focus` finds the sum of both.
+- Model names that contain a family name: `Fiesta`; `Golf`, `Golf SV`, `Golf GTI`, `Golf Plus`,
+  `Golf R`, `Golf R32`; `Corsa`; `Qashqai`; `Yaris`, `Yaris Cross`, `GR Yaris`, `Yaris Verso`.
+- Fuel names: `Petrol`, `Diesel`, `Petrol Electric Hybrid`, `Electric`. A mild-hybrid Fiesta
+  (`Ecbst Hybrid Mhev`) is listed as `Petrol`. An electric Golf is model `Golf` with fuel
+  `Electric`; the MOT data calls it `E-GOLF`. Both matter for the join in milestone 3.
+- The `powertrain_type` facet is empty. No import marker exists.
+- Other fields seen on an ad: `inventory_type` (`used`), `seller_type` (`dealer`),
+  `insurance_group`, `is_ulez_compliant`, `co2_emissions`, days-on-market fields, and the seller
+  and plate fields listed in 10.5.
+- Both keys are 40 characters of letters, digits, `_` and `-`. The live key starts with
+  `mc_live`, the sandbox key with `mc_test`.
+
+### 10.9 The terms accepted at sign-up (developer terms)
+
+Kristian created the account on 26 December 2026 and initialled four highlighted terms. The
+account is governed by the developer terms at `https://developers.marketcheck.com/terms`
+("Last updated Oct 20, 2026", Delaware law; the confirmation email names terms version
+2026-08-09.1). They are stricter than the UK website terms summarised in 10.1.
+
+| Topic | What the developer terms say | Section |
+|---|---|---|
+| Keeping answers | Only in memory, for one end-user request ("typically seconds"). Not reused for a later request, not kept across a restart. No offline copy, mirror, snapshot, derivative database or historical archive | 5.1.4, 7.1, 7.2 |
+| Logs | The minimum needed for billing checks, audit logs and customer support may be stored | 7.3 |
+| Development or testing | No exception is stated | |
+| Derived data | We own no "derivative aggregate, index, ranking". A "derivative database" is forbidden. A single verdict shown to a user is not addressed | 4.1, 5.1.4 |
+| Showing data | Allowed within our own applications to our own end users. Attribution "Data powered by MarketCheck" on request | 3.2, 8.1 |
+| Models | No training, fine-tuning, evaluation, embeddings or vector stores without a separate agreement. Using an answer in the moment is allowed | 5.1.2, 6 |
+| Resale and sharing | No resale, sharing or passing on of the data or the keys. One subscription is for one customer's own applications | 5.1.1 |
+| Competing products | No product that competes with MarketCheck. The examples include "automotive-pricing products" | 5.1.3 |
+| Free tier | 500 calls a month, "solely for evaluation and development", not as a production source. The UK pricing page still says 1,000 one-time calls | Acceptable Use Policy 2.3 |
+| Audit | MarketCheck may audit our use, caching included. After a material breach we pay the audit cost, up to $25,000 | 14 |
+| Ending | We must delete remaining MarketCheck data | 9.3 |
+| Sandbox | Not mentioned in the terms | |
+
+Sign-up answers that were recommended (to confirm with Kristian which ones he chose):
+business category "Fintech or SaaS product", use "Consumer-facing website or app", volume
+"Under 500 calls / month". Spending caps are recorded but not enforced yet, so our own call
+limit is the only working guard.
+
+### 10.10 First live calls (26 December 2026): the account has no UK access yet
+
+- Two live calls to `/v2/search/car/uk/active` were refused: HTTP 403, "This API endpoint is
+  not accessible within your subscribed package". The first asked for model names, the second
+  was a plain search with one row. Both count against our own limit (2 of 250). Nothing was saved.
+- The same questions work on the sandbox with the sandbox key.
+- Reading of MarketCheck's pages, not confirmed by them: the account is on the North America
+  free tier (500 calls a month). UK data has its own plan, "Starter": £0 a month plus data fees,
+  1,000 free calls once, then £0.012 per search call, 25 requests a second, "All UK API
+  endpoints". The pages do not say how an existing account adds the UK plan. The UK plan
+  buttons lead to `https://developers.marketcheck.com/uk/sign-up`.
+- The terms (1.4) forbid extra accounts made to get around free-tier limits. So the plan
+  setting in the dashboard is the first place to look, not a second account.
+- UK billing as stated: data fees are billed monthly, usage over £250 triggers early billing,
+  every successful billable call is charged. Usage alerts do not block calls.
+- 27 December 2026: Kristian unsubscribed from the North America Free plan and subscribed to
+  the UK Starter plan (pay as you go, 1,000 free calls once). Subscribing while the Free plan
+  was active failed with an internal error on their side. New keys were created. UK access
+  works since then.
+- The five model-name calls on the live service returned the same model names as the sandbox,
+  so `src/joins/ad_names.toml` is confirmed. The live service holds roughly six times as many
+  ads as the sandbox.
+- `write_off_category` is filled on live ads too: 7 of the 200 sample ads of the trial had one.
+- The trial result is in `docs/layer2-milestone2.md`.

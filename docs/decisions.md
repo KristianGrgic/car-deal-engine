@@ -48,3 +48,43 @@ Choices made while building Layer 3, not stated in the brief:
 
 Correction to decision 4: `dangerous_mark` is in fact filled on 7.5 million item rows. It is
 still not used, because the item type code already identifies failing defects.
+
+## 2026-12-26: Milestone 2, how we use MarketCheck
+
+Decisions 10 to 14, 16 and 17 are Kristian's, made while reviewing the Milestone 2 plan.
+Decision 15 waits for his confirmation. Evidence is in `docs/data-notes.md`, section 10.
+
+| # | Topic | Decision | Reason |
+|---|---|---|---|
+| 10 | Licence questions | We do not contact MarketCheck. Our use follows their public terms as written | Kristian's decision |
+| 11 | UK build | A demo for other markets. Not sold and not used commercially in the UK | Kristian's decision. Most of the commercial-use concern falls away |
+| 12 | Where ads come from | Every question is fetched live and no answer is saved, on a developer machine too. Building and repeated tests use the free sandbox. Only our own call count is kept on disk. This replaces the first form of this decision, which allowed a local development copy | The terms accepted at sign-up allow an answer in memory for one request only, with no exception for development (`docs/data-notes.md` 10.9). Kristian decided this on 26 December 2026, after reading the terms he initialled |
+| 13 | Personal data in ads | Only a fixed list of listing fields is kept in memory. Seller, plate, location, links, photos and seller comments are dropped on arrival | Brief section 2: no personal data |
+| 14 | Layer 2 version 1 (trained price model) | Not built on MarketCheck data | Terms sections 4 and 5 forbid a stored dataset and model training. It needs another source |
+| 15 | No verdict for imports | Cannot be applied, because the data has no import marker. To confirm with Kristian | Brief section 4, Layer 2 |
+| 16 | Trial size (starting values, in `config/`) | 250 calls at most: 10 for names, 20 for 200 sample cars (40 per family, 10 from each of four mileage bands), 200 for the statistics of similar cars, 20 in reserve | Approved plan. The UK Starter plan gives 1,000 free calls once. Used so far: 199 (docs/layer2-milestone2.md) |
+| 17 | Language model | Not used in Milestone 2. If used later: only for one-off preparation of name tables, reviewed by a person, never at lookup time | Five families can be matched by hand |
+
+Choices made while building Milestone 2, not stated in the brief:
+
+- No verdict when the ad itself lacks a value the comparison needs. Five reasons: "make,
+  model or fuel missing", "no asking price", "registration date missing", "mileage missing",
+  "engine size missing". These checks need no call. Source: brief section 2, "show no
+  verdict when data is thin".
+- A value in an ad that cannot be read (a price that is not a number, a date in another
+  format) counts as missing. One odd ad must not stop a run.
+- Electric cars are compared without an engine size (`no_engine_fuels` in
+  `config/layer2.toml`), as in decision 5.
+- The engine bucket is sent as a range in litres, for example 0.95 to 1.049 for the 1,000 cc
+  bucket, because the service filters engine size in litres.
+- Similar cars are counted with `dedup=true`, so one car advertised on several sites counts
+  once. The car itself is among its own similar cars.
+- Similar cars include written-off cars. The brief does not exclude them.
+- A failed call counts against the call budget, because we do not know whether MarketCheck
+  bills failed calls.
+- The call budget is a guard for the trial. The deployed app (milestone 5) needs its own
+  limit, or it would stop for good after 250 calls.
+- Sample ads are the most recently seen ads per family and mileage band (the default order of
+  the search), not a random sample. The service documents no random order.
+- The trial prints totals only and writes no result file. A rerun on the live service costs
+  calls again. A rerun on the sandbox is free.
