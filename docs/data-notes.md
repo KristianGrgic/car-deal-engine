@@ -446,3 +446,75 @@ limit is the only working guard.
   ads as the sandbox.
 - `write_off_category` is filled on live ads too: 7 of the 200 sample ads of the trial had one.
 - The trial result is in `docs/layer2-milestone2.md`.
+
+## 11. Preparing milestone 3 (checked on 27 December 2026)
+
+### 11.1 MOT History API (one car by number plate)
+
+Read from `https://documentation.history.mot.api.gov.uk/mot-history-api/` (version 1.10).
+No account exists. Status words: **docs** = stated there, **not stated** = the pages do not say.
+
+- **Registration is closed.** The register page says: "You cannot currently register for the
+  MOT history API. We'll update this page when you can register again. You can continue to use
+  the MOT history API if you are already registered." Confirmed on the page itself.
+- Access (docs): OAuth 2.0 client credentials plus an `X-API-Key` header. Base address
+  `https://history.mot.api.gov.uk`. A key that is not used for 90 days is revoked. Client
+  secrets expire every 2 years.
+- Limits (docs): 500,000 requests a day, 15 a second on average, bursts of 10. Above that the
+  answer is HTTP 429, and a key over the daily quota is restricted for 24 hours.
+- The path for one car by plate and the exact shape of that answer could not be read. The
+  fields below are documented for the bulk files of the same service and may differ.
+  - Vehicle: `registration`, `make`, `model`, `fuelType`, `engineSize`, `firstUsedDate`,
+    `registrationDate`, `manufactureDate`, `primaryColour`, `motTests`.
+  - Test: `completedDate`, `expiryDate`, `testResult` (`PASSED`, `FAILED`), `odometerValue`
+    (text), `odometerUnit` (`MI`, `KM`; one example shows `mi`), `odometerResultType` (`READ`,
+    `NO_ODOMETER`), `motTestNumber`, `dataSource`, `defects`.
+  - Defect: `type` (`DANGEROUS`, `MAJOR`, `MINOR`, `ADVISORY`, `PRS`), `text`, `dangerous`.
+  - Tests are not sorted for us. Northern Ireland tests carry no defects.
+- Not stated: the field for an outstanding recall, the answer for a car without a test, the
+  cost, a test environment, and any terms on commercial use, storing or showing the data.
+- Other providers found by a web search, terms and prices not checked: UK Vehicle Data (a
+  licensed reseller, MOT history in its price list) and openapi.com (a UK MOT check from €0.08
+  per lookup). Scraper services that wrap the DVSA website are excluded, as before.
+
+### 11.2 What the bulk MOT data we hold can stand in for
+
+- The bulk data has no number plate, so it cannot answer "the history of this ad". It does
+  hold real histories per anonymous `vehicle_id`.
+- Normal tests per car in 2024 and 2025 (class 4): 1 test 14.8%, 2 tests 77.8%, 3 tests 6.6%,
+  4 or more 0.8%, of 34,473,614 cars. So 85% of cars have at least two tests to compare.
+- Defect texts come from `rfr_desc` and `rfr_advisory_text` in the defect lookup (section 6),
+  and the defect group from `test_item_set_section_id`.
+
+### 11.3 How the two name systems fit (for the join of the price layer and the MOT layer)
+
+- Layer 3 has 30 model units with a score for 2025: 28 petrol or diesel, 2 hybrid.
+- Fuel names: MarketCheck `Petrol`, `Diesel`, `Petrol Electric Hybrid`, `Electric` against
+  the MOT codes `PE`, `DI`, `HY`, `EL`.
+- Seen on the sandbox, cars registered 2020 or later:
+  - Qashqai 1.3, a mild hybrid, is listed as `Petrol`. The MOT data records the same car type
+    partly as `PE` (82,676 tests in 2025) and partly as `HY` (52,935 tests).
+  - Qashqai `Petrol Electric Hybrid` is the 1.5 only. Yaris hybrids are 1.5.
+  - Golf `Petrol Electric Hybrid` covers 1.4 and 1.5.
+  - Fiesta mild hybrids are `Petrol`, and the MOT data has almost no hybrid Fiesta (553 tests).
+- So fuel names agree for petrol and diesel cars. For hybrids the two sources draw the line
+  in different places, on top of the limit from milestone 1 that hybrid ratios are not usable.
+- Engine sizes in ads follow the real capacity, not the badge. On the sandbox a Corsa diesel
+  is 1.2 in 42 of 50 ads (the 1,248 cc engine sold as "1.3") and a Fiesta petrol is 1.2 in 279
+  ads against 1.3 in one (the 1,242 cc engine sold as "1.25"). So the ad's size rounded to
+  100 cc lands in the same engine bucket as the MOT capacity. The few ads with the badge size
+  get "too few MOT tests for this model and engine".
+
+### 11.4 Found while building milestone 3
+
+- The location names of defects are in `data/raw/dvsa-docs/lookup/mdr_rfr_location.csv`, the
+  unpacked copy of a member of `lookup.zip`. A new setup must unpack the zip into that folder
+  before `src/ingest/mot_histories.py` runs.
+- Retests: only the type `RT` occurs for class 4 in 2024 and 2025. The partial retests `PL`
+  and `PV` do not.
+- Item type codes in the files are only `F`, `P`, `A` and `M`.
+- Counted with the Layer 3 test filters, cars by number of normal tests are 14.9%, 78.5%, 6.0%
+  and 0.6% of 34,459,668 cars. The figures in 11.2 were counted without the result filter.
+- 3,067 of the 4,441 class 4 defect ids have no advisory wording, and no advisory on a class 4
+  normal test uses one of them.
+- The result of milestone 3 is in `docs/layer4-milestone3.md`.

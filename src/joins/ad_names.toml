@@ -29,3 +29,9 @@ models = ["Qashqai"]
 family = "YARIS"
 make = "Toyota"
 models = ["Yaris"]
+
+# MarketCheck's fuel names and the MOT fuel codes. Hybrid and electric ads get no model record
+# yet (docs/layer3-milestone1.md, limits).
+[fuels]
+Petrol = "PE"
+Diesel = "DI"

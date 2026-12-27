@@ -88,3 +88,34 @@ Choices made while building Milestone 2, not stated in the brief:
   the search), not a random sample. The service documents no random order.
 - The trial prints totals only and writes no result file. A rerun on the live service costs
   calls again. A rerun on the sandbox is free.
+
+## 2026-12-27: Milestone 3, model record for an ad and this car's record
+
+Decided by Kristian after the checks in `docs/data-notes.md`, section 11.
+
+| # | Topic | Decision | Reason |
+|---|---|---|---|
+| 18 | History of one car by number plate | Not built in milestone 3. The rules for reading a history are built now and tested on the anonymous histories in the bulk MOT data, fetched by `vehicle_id`. The source of the plate lookup is chosen later: the official service if registration reopens, else a paid reseller | The official MOT history service takes no new registrations. The rules are the same whatever the source is |
+| 19 | More MOT years | Not downloaded now. The rules use the tests that exist in 2024 and 2025. Rules about "recent tests" look at the newest three | 85% of cars have two or more tests in the two years we hold |
+| 20 | Hybrid and electric ads | They get no model record yet | Milestone 1 found the hybrid ratios not usable. The two sources also draw the line for hybrids in different places |
+| 21 | Warnings that need the ad (mileage mismatch, stale ad, private seller) | The rules are written and tested on made-up data. They are not tested on real data in milestone 3 | They need the ad and the history of the same car, which needs the plate lookup |
+
+Choices made while building Milestone 3, not stated in the brief:
+
+- A history holds normal tests only. Retests are left out, so a failed test and its retest a
+  few days later do not count as "two tests in a row".
+- A failed normal test that was followed by a passed retest counts as passed. Its defects
+  stay visible to the other rules. Without this, 15% of cars showed "the last MOT test
+  failed", and 95% of those had passed a retest. To confirm with Kristian.
+- The defect texts in the bulk files are fragments, so the reader builds each text from the
+  part name, the wording and the position on the car, as the plate lookup does. Without the
+  position, a worn front tyre one year and a worn rear tyre the next counted as the same
+  advisory. To confirm with Kristian.
+- On the same day a passed test counts as later than a failed one.
+- The words `corro` and `rust` must stand at the start of a word, so "thrust arm" is not rust.
+- A mileage drop counts as a recording error only if every drop in the history looks like
+  one. New starting value `unit_ratio_tolerance = 0.03` around the 1.609 of the brief.
+- The warnings are measured on a random sample of 50,000 cars from the bulk MOT data,
+  repeatable with a seed.
+- The wording of the sentences and questions in `config/layer4.toml` is a draft. It needs
+  the lawyer's review that the brief asks for.

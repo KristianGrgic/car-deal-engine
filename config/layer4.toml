@@ -1,0 +1,91 @@
+# Starting values for Layer 4, "this car's record".
+# Source: docs/PROJECT_BRIEF.md section 4, Layer 4. Log every change in docs/decisions.md.
+# The sentences describe what the record shows. They must never state or imply fraud.
+
+recent_tests = 3                 # "the last three tests"
+mileage_drop_miles = 1000
+unit_ratio = 1.609               # kilometres per mile
+unit_ratio_tolerance = 0.03
+corrosion_words = ["corro", "rust"]
+serious_fail_groups = ["brakes", "steering", "suspension", "structure"]
+many_advisories = 5
+test_gap_months = 18
+stale_days = 60
+stale_price_cuts = 2
+flags_total = 3                  # status "flags" at this total, or with any 3-point flag
+clean_total = 1                  # status "clean" up to this total
+
+# The sentences of many_advisories, test_gap and stale_ad repeat the limits above in words. Change both together.
+[flags.mileage_drop]
+points = 3
+sentence = "The mileage at one MOT test was lower than at the test before."
+question = "Why is the mileage lower than at the earlier test?"
+
+[flags.mileage_recording_error]
+points = 1
+sentence = "The mileage at one MOT test was lower than at the test before. It looks like a recording error, such as kilometres in place of miles or one wrong digit."
+question = "Can you show service records that confirm the mileage?"
+
+[flags.mileage_mismatch]
+points = 3
+sentence = "The mileage in the ad is lower than the latest reading at an MOT test."
+question = "Why does the ad show fewer miles than the latest MOT reading?"
+
+[flags.structural_corrosion]
+points = 3
+sentence = "A recent MOT test recorded a serious defect that mentions corrosion or rust."
+question = "Was the corrosion repaired, and is there an invoice?"
+
+[flags.corrosion_advisory]
+points = 2
+sentence = "A recent MOT test noted corrosion or rust as an advisory."
+question = "Has the corrosion been treated since the test?"
+
+[flags.repeated_advisory]
+points = 2
+sentence = "The same advisory appeared at two MOT tests in a row."
+question = "Why was this advisory not dealt with between the tests?"
+
+[flags.recent_serious_fail]
+points = 2
+sentence = "The last MOT test failed on brakes, steering, suspension or structure."
+question = "What was repaired after the failed test, and is there an invoice?"
+
+[flags.open_recall]
+points = 2
+sentence = "The car has an outstanding safety recall."
+question = "When will the recall work be done?"
+
+[flags.many_advisories]
+points = 1
+sentence = "The last MOT test listed five or more advisories."
+question = "Which of the advisories have been dealt with?"
+
+[flags.test_gap]
+points = 1
+sentence = "There was a gap of more than 18 months between two MOT tests."
+question = "Was the car off the road during that time?"
+
+[flags.stale_ad]
+points = 1
+sentence = "The ad has been listed for over 60 days and the price was cut at least twice."
+question = "Why has the car not sold yet?"
+
+[flags.private_seller]
+points = 1
+sentence = "The seller is a private person, so dealer protections do not apply."
+question = "Can you show proof that you are the registered keeper?"
+
+[bulk]                           # histories read from the bulk MOT files (docs/decisions.md, decision 18)
+sample_cars = 50000
+sample_seed = 1
+serious_types = ["F", "P"]       # same definition as item_types in config/layer3.toml
+advisory_types = ["A"]
+minor_types = ["M"]
+retest_types = ["RT"]
+
+[bulk.groups]                    # top-level defect groups of class 4 (docs/data-notes.md, section 6)
+20003 = "brakes"
+20106 = "steering"
+20218 = "suspension"
+20310 = "structure"
