@@ -1,0 +1,9 @@
+# MarketCheck sandbox: sample data for building and testing only. Never shown to users or used for a verdict that
+# matters (docs/decisions.md 12). The keys are explained in config/marketcheck.toml.
+base_url = "https://api.sandbox.marketcheck.com/v2"
+api_key_name = "MARKETCHECK_SANDBOX_API_KEY"
+timeout_seconds = 30
+pause_seconds = 0.25
+max_calls_per_day = 2000
+calls_file = "data/raw/marketcheck/sandbox_calls.txt"
+keep_listing_fields = ["price", "miles", "vehicle_registration_date", "write_off_category", "build", "seller_type"]

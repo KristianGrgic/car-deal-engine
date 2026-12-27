@@ -1,0 +1,84 @@
+:root {
+  --ink: #17303b;
+  --soft: #4b606a;
+  --line: #cbd6da;
+  --ground: #edf2f3;
+  --blue: #14587a;
+}
+* { box-sizing: border-box; }
+[v-cloak] { display: none; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+main { max-width: 60rem; margin: 0 auto; padding: 2.5rem 1rem; }
+h1, h2, h3, h4, p, ul, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); line-height: 1.15; text-wrap: balance; }
+h2 { font-size: 1.25rem; }
+header > p { max-width: 38rem; margin-top: 0.75rem; }
+
+form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+  margin: 2rem 0;
+}
+label { display: block; font-weight: 600; }
+small { color: var(--soft); font-size: 0.875rem; }
+input, select, button { width: 100%; height: 2.875rem; border-radius: 6px; font: inherit; }
+input, select { padding: 0 0.75rem; border: 1px solid #6d828c; background: #fff; color: var(--ink); }
+button { margin-top: 1.5rem; border: 0; background: var(--blue); color: #fff; font-weight: 600; cursor: pointer; }
+button:disabled { background: var(--soft); cursor: wait; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.progress { height: 6px; margin-top: 0.75rem; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progress::before {
+  content: "";
+  display: block;
+  width: 30%;
+  height: 100%;
+  background: var(--blue);
+  animation: slide 1.6s ease-in-out infinite alternate;
+}
+@keyframes slide { to { transform: translateX(233%); } }
+@media (prefers-reduced-motion: reduce) { .progress::before { width: 100%; animation: none; } }
+.notice { margin: 1rem 0; padding: 0.75rem 1rem; border-left: 4px solid var(--blue); background: #fff; overflow-wrap: anywhere; }
+
+article { margin: 1.25rem 0 2rem; border-radius: 10px; background: #fff; overflow: hidden; }
+.verdict { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 1rem 1.5rem; }
+.verdict h3 { font-size: 1.875rem; line-height: 1.2; }
+.picks { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.picks li { padding: 0.25rem 0.75rem; border-radius: 99px; background: #fff; color: var(--ink); font-weight: 600; }
+.good { background: #cde8d8; color: #0f4a2c; }
+.neutral { background: #d7e0e4; color: #263d48; }
+.caution { background: #fbdf9d; color: #573700; }
+.strong-caution { background: #8f2a1c; color: #fff; }
+
+.car { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1.5rem; padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--line); }
+.name, .asking { font-size: 1.25rem; font-weight: 600; }
+.asking span { font-size: 1rem; font-weight: 400; }
+.car ul { display: flex; flex-wrap: wrap; gap: 0 1.5rem; width: 100%; }
+
+.blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.75rem 2.5rem; padding: 1.5rem; }
+h4 { margin-bottom: 0.25rem; color: var(--soft); font-size: 1rem; font-weight: 600; }
+section p + p { margin-top: 0.5rem; }
+
+.scale { position: relative; height: 12px; margin: 1rem 0 0.75rem; border-radius: 6px; background: var(--ground); }
+.range { position: absolute; height: 100%; border-radius: 6px; background: #8fb4c6; }
+.marker { position: absolute; top: -5px; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.legend li::before { content: ""; display: inline-block; margin-right: 0.5rem; border-radius: 2px; vertical-align: middle; }
+.key-marker::before { width: 4px; height: 1rem; background: var(--ink); }
+.key-range::before { width: 1.25rem; height: 0.625rem; background: #8fb4c6; }
+
+.flags li { margin-top: 0.75rem; }
+.ask { display: block; margin-top: 0.25rem; font-weight: 600; }
+dl { margin: 0.5rem 0; }
+dl div { display: flex; justify-content: space-between; max-width: 16rem; }
+dd { font-variant-numeric: tabular-nums; }
+.limits { padding: 0 1.5rem 1.25rem; color: var(--soft); font-size: 0.875rem; }
+footer { margin-top: 2rem; color: var(--soft); font-size: 0.875rem; }

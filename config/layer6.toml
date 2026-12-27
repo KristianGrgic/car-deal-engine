@@ -1,0 +1,49 @@
+# Texts and order for Layer 6, "rank and explain".
+# Source: docs/PROJECT_BRIEF.md section 4, Layer 6, and section 2. Log every change in docs/decisions.md.
+# The sentences say what the data shows and never accuse anyone. A price is "above the range of
+# similar cars", never too high.
+
+not_enough_data = "Not enough data"
+# Every verdict text used below must also be in this list.
+verdict_order = ["Strong candidate", "Fair deal", "Good car, pricey", "Check carefully", "Risky at this price", "Skip", "Not enough data"]
+top_pick_verdicts = ["Strong candidate", "Fair deal"]
+more_defects_label = "more defects than similar cars"    # as Layer 3 writes it
+
+[top_picks]
+best_overall = "best overall"
+cheapest_to_own = "cheapest to own"
+lowest_risk = "lowest risk"
+
+# web/app.js uses these texts as keys for the colour of the card. Change both together.
+[verdicts.clean]                 # also for "minor concerns"
+below = "Strong candidate"
+inside = "Fair deal"
+above = "Good car, pricey"
+
+[verdicts.flags]
+below = "Check carefully"
+inside = "Risky at this price"
+above = "Skip"
+
+[reasons]
+price = "Compared with {n_similar} similar cars, the asking price of £{asking} is {position} the range of £{p25} to £{p75}."
+no_price = "No price verdict: {reason}."
+unusually_cheap = "It is priced {gap}% below the middle of similar cars. Ask why it is this cheap."
+model = "This model's MOT defect record: {label} (ratio {ratio}, from {tests} MOT tests). A ratio of 1.00 means the same as similar cars, and lower is better."
+no_model = "No MOT record for this model: {reason}."
+defect_rate = "Cars of this age, mileage and fuel record a serious defect at {rate} of 100 MOT tests."
+record_clean = "This car's record shows no warning signs."
+record_warning = "This car's record shows 1 warning sign."
+record_warnings = "This car's record shows {count} warning signs."
+record_unknown = "This car's MOT history is not available."
+cost = "It costs about £{mid} a year to own, between £{low} and £{high}, without repairs and insurance."
+cost_unreliable = " The fuel part is unreliable for hybrids."
+cost_basis = "Based on {miles} miles a year, over {years} years."
+no_cost = "No yearly cost: {reason}."
+
+[limits]
+texts = [
+    "Condition, service history and extras are not visible to us.",
+    "Prices are asking prices in ads, not sale prices.",
+    "The MOT does not test the engine, clutch or gearbox.",
+]

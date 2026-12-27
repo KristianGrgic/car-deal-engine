@@ -143,3 +143,41 @@ Choices made while building Milestone 4, not stated in the brief:
 - The defect rate beside the cost is for petrol and diesel cars only, as the model record
   (decision 20).
 - New starting value `litres_per_gallon = 4.54609`, because ads give miles per gallon.
+
+## 2026-12-27: Milestone 5, verdict, interface and result card
+
+Decided by Kristian while reviewing the Milestone 5 plan.
+
+| # | Topic | Decision | Reason |
+|---|---|---|---|
+| 27 | The history of the car in an ad | Until the lookup by number plate exists, the engine uses a real history of a similar car from the bulk MOT data and treats it as the car's own: same model family, same year of first use, and the last test reading closest at or below the ad's mileage. The same ad always gets the same history. One function is the swap point for the real lookup | The official lookup takes no new registrations. This is local work only |
+| 28 | Going live | No demo or deployment for people outside before the real lookup replaces the stand-in of decision 27 | Kristian's condition. A stand-in history shown as real would pin another car's faults on an ad |
+| 29 | Interface and page | FastAPI and uvicorn for the interface. The card and demo page are one plain page with Vue loaded from a public address, no build step | Brief section 8. Smallest setup |
+| 30 | Search filters in the demo | Model family, budget (asking price up to budget plus 5%), top mileage, miles per year. The other filters of Layer 1 are left out | Brief section 4, Layer 1. Keeps the demo small |
+| 31 | Call limit | 100 calls a day, counted per day. It replaces the total of 500 | The total was a trial budget (decision 16). A demo needs a limit that renews |
+| 32 | Warnings that need more than the stand-in gives | "Old ad with price cuts" and "open recall" stay off. "The ad's mileage is lower than the last test" cannot fire, by the way the history is picked. "Private seller" comes from the ad | The price source needs an extra paid call for price cuts. Only the real lookup has recalls |
+
+Choices made while building Milestone 5, not stated in the brief:
+
+- "Best overall" among the top picks is the first eligible car in the display order: the best
+  verdict, then the lowest yearly cost. The brief does not define it.
+- A car can carry more than one top-pick label. "Cheapest to own" and "lowest risk" compare
+  cars, so each is given only when at least two eligible cars have the value compared.
+- A car whose model records more defects than similar cars gets no top-pick label (brief), and
+  a car with any warning is not "lowest risk".
+- The engine writes every sentence a buyer reads, from templates in `config/layer6.toml`, and
+  sends them per block. The page shows them as they come and adds only headings and labels.
+- A car without a stand-in history reads "This car's MOT history is not available", because
+  the same state is reached when the ad lacks a mileage or a registration date.
+- A price answer with enough similar cars but without its quarter points gives "no price
+  verdict" in Layer 2 and "no price for the older car" in Layer 5. Before, it stopped the run.
+  That was right for the trial and is wrong for an interface.
+- The interface answers a wrong input with HTTP 422 and an unknown family with 400. Inputs
+  have upper limits: budget 10,000,000, top mileage 1,000,000, miles per year 200,000.
+- The call counter is written in one step and guarded by a lock, so searches at the same time
+  cannot pass the daily limit. It is safe inside one running app, not between two programs.
+- The price-source settings are chosen with the environment variable `MARKETCHECK_CONFIG`.
+  The default is the live service. `config/marketcheck_sandbox.toml` is for building and tests.
+- Open for the hardening step before any deployment: while the app runs, another website open
+  in the same browser could start searches and use up the daily calls. It cannot read the
+  answers. A guard is needed before the app is reachable by others.

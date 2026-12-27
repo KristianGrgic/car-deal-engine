@@ -1,10 +1,12 @@
-# MarketCheck UK client. Facts: docs/data-notes.md section 10. Decisions: docs/decisions.md 12, 13, 16.
+# MarketCheck UK client. Facts: docs/data-notes.md section 10. Decisions: docs/decisions.md 12, 13, 31, 32.
 base_url = "https://api.marketcheck.com/v2"
 api_key_name = "MARKETCHECK_API_KEY"   # read from the environment, then from .env
 timeout_seconds = 30
 pause_seconds = 0.25                   # the free plan allows 5 requests a second
-max_calls = 500                        # trial budget, counted across runs (decision 25)
-# Answers are never saved (decision 12). calls_file holds the call count across runs: deleting it resets the
-# budget. Another host, such as the sandbox, needs its own calls_file.
+max_calls_per_day = 100                # decision 31
+# The Layer 2 trial command needs up to 220 calls: run it with --marketcheck-config
+# config/marketcheck_sandbox.toml, or raise max_calls_per_day for that day.
+# Answers are never saved (decision 12). calls_file holds the date and the call count of that day: deleting it
+# resets the count. Another host, such as the sandbox, needs its own calls_file.
 calls_file = "data/raw/marketcheck/calls.txt"
-keep_listing_fields = ["price", "miles", "vehicle_registration_date", "write_off_category", "build"]
+keep_listing_fields = ["price", "miles", "vehicle_registration_date", "write_off_category", "build", "seller_type"]

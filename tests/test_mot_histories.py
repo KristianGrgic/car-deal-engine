@@ -10,7 +10,14 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from src.ingest.mot_histories import load_histories, main
+from src.ingest.mot_histories import (
+    build_family_histories,
+    history_for,
+    load_family_histories,
+    load_histories,
+    main,
+)
+from src.layers.layer3_model_risk import load_families
 
 # Renamed on import: pytest tries to collect any class whose name starts with "Test".
 from src.layers.layer4_car_record import Defect
@@ -18,6 +25,7 @@ from src.layers.layer4_car_record import Test as MotTest
 
 TESTS_CONFIG = tomllib.loads(Path("config/layer3.toml").read_text())["tests"]
 BULK_CONFIG = tomllib.loads(Path("config/layer4.toml").read_text())["bulk"]
+FAMILIES = load_families(Path("src/joins/model_families.toml"))
 
 BRAKES, TYRES, SPRING, NO_ADVISORY_TEXT, OTHER_CLASS, UNKNOWN, SILL = 1, 2, 3, 4, 5, 6, 7  # synthetic defect ids
 # OTHER_CLASS is in the lookup for class 7 only. UNKNOWN is not in the lookup.
@@ -52,6 +60,9 @@ DEFAULT_TEST = {
     "test_result": "P",
     "test_mileage": 50000,
     "completed_date": datetime(2024, 6, 1, 12),
+    "make": "FORD",
+    "model": "FIESTA",
+    "first_use_date": date(2019, 3, 1),
 }
 
 
@@ -79,7 +90,7 @@ def write(con, tmp_path):
             con.execute(
                 "CREATE OR REPLACE TEMP TABLE result (test_id BIGINT, vehicle_id BIGINT, test_date DATE, "
                 "test_class_id INTEGER, test_type VARCHAR, test_result VARCHAR, test_mileage INTEGER, "
-                "completed_date TIMESTAMP)"
+                "completed_date TIMESTAMP, make VARCHAR, model VARCHAR, first_use_date DATE)"
             )
             con.execute(
                 "CREATE OR REPLACE TEMP TABLE item "
@@ -301,10 +312,10 @@ def test_tests_of_one_car_in_two_files(histories):
 def printed(write, monkeypatch, capsys):
     """The lines that the command prints, with single spaces."""
 
-    def run(tests: list[dict]) -> list[str]:
+    def run(tests: list[dict], *options: str) -> list[str]:
         names = ("--mot-dir", "--item-detail", "--item-group", "--location")
         arguments = [f"{name}={path}" for name, path in zip(names, write(tests))]
-        monkeypatch.setattr("sys.argv", ["mot_histories", *arguments])
+        monkeypatch.setattr("sys.argv", ["mot_histories", *arguments, *options])
         main()
         return [" ".join(line.split()) for line in capsys.readouterr().out.splitlines()]
 
@@ -355,3 +366,153 @@ def test_command_without_a_matching_car(printed):
     counts = [line for line in lines[3:] if line and not line.startswith("Cars")]
     assert len(counts) == 19  # 4 rows for tests, 3 for status, 12 flags
     assert all(line.endswith(" 0 0.0%") for line in counts)
+
+
+REGISTERED = date(2019, 6, 15)  # the year of first use in DEFAULT_TEST
+
+
+@pytest.fixture
+def build(con, write, tmp_path):
+    """Build the family file from synthetic tests and open it for lookups.
+
+    The rows are put in the wrong order first, so a lookup that leans on the order of the file fails."""
+
+    def run(tests: list[dict]):
+        out_path, reversed_path = tmp_path / "family_histories.parquet", tmp_path / "reversed.parquet"
+        build_family_histories(con, *write(tests), FAMILIES, TESTS_CONFIG, BULK_CONFIG, out_path)
+        rows = con.read_parquet(str(out_path)).order("vehicle_id DESC, completed_date DESC")
+        rows.write_parquet(str(reversed_path))
+        return load_family_histories(reversed_path)
+
+    return run
+
+
+def reading(vehicle_id: int, miles: int | None, **changes) -> dict:
+    return {"vehicle_id": vehicle_id, "test_mileage": miles, **changes}
+
+
+def picked_miles(families, miles: int, registered: date = REGISTERED) -> list[int | None]:
+    """The readings of the history that a FIESTA ad gets. They tell the synthetic cars apart."""
+    return [test.miles for test in history_for(families, "FIESTA", registered, miles)]
+
+
+def test_family_history_is_the_history_of_load_histories(con, write, tmp_path):
+    paths = write([
+        on(date(2025, 5, 20), test_mileage=40000, items=[(TYRES, "A"), (SPRING, "M", REAR)]),
+        on(date(2024, 6, 1), test_mileage=31000, test_result="F", items=[(BRAKES, "F")]),
+    ])
+    out_path = tmp_path / "family_histories.parquet"
+    assert build_family_histories(con, *paths, FAMILIES, TESTS_CONFIG, BULK_CONFIG, out_path) == 1
+    found = history_for(load_family_histories(out_path), "FIESTA", REGISTERED, 42000)
+    assert found == [
+        MotTest(date(2024, 6, 1), False, 31000, (PADS_FAIL,)),
+        MotTest(
+            date(2025, 5, 20),
+            True,
+            40000,
+            (TREAD_ADVISORY, Defect("minor", "Coil spring corroded and weakened (Rear)", "suspension")),
+        ),
+    ]
+    assert found == load_histories(con, *paths, TESTS_CONFIG, BULK_CONFIG)[1]
+
+
+@pytest.mark.parametrize(
+    "miles, expected", [(42000, [41000]), (41000, [41000]), (40999, [30000]), (29000, [])]
+)
+def test_highest_latest_reading_at_or_below_the_ad_is_picked(build, miles, expected):
+    families = build([reading(1, 45000), reading(2, 30000), reading(3, 41000)])
+    assert picked_miles(families, miles) == expected
+
+
+def test_only_the_latest_reading_decides(build):
+    # Car 1 had 41,000 miles once, but its latest reading is above the ad.
+    families = build([
+        reading(1, 41000), reading(1, 50000, **on(date(2025, 6, 1))), reading(2, 30000),
+    ])
+    assert picked_miles(families, 42000) == [30000]
+
+
+def test_lowest_vehicle_id_wins_a_tie(build):
+    families = build([
+        reading(car, 41000, items=[(rfr_id, "F")]) for car, rfr_id in ((9, TYRES), (5, BRAKES), (7, SILL))
+    ])
+    for _ in range(5):
+        assert history_for(families, "FIESTA", REGISTERED, 42000) == [
+            MotTest(date(2024, 6, 1), True, 41000, (PADS_FAIL,))
+        ]
+
+
+def test_two_tests_on_one_day_go_by_completion_time(build):
+    # The later test has the lower reading, so an ad with 40,500 miles fits only if that test is the latest.
+    families = build([
+        reading(1, 41000, completed_date=datetime(2024, 6, 1, 9)),
+        reading(1, 40000, completed_date=datetime(2024, 6, 1, 15)),
+    ])
+    assert picked_miles(families, 40500) == [41000, 40000]
+
+
+def test_cars_that_are_never_picked(build):
+    families = build([
+        reading(1, 41000, make="TOYOTA", model="YARIS"),
+        reading(2, 41001, first_use_date=date(2018, 12, 31)),
+        reading(3, 41002, first_use_date=date(2020, 1, 1)),
+        # The latest test has no reading. The earlier one does not stand in for it.
+        reading(4, 41003), reading(4, 0, **on(date(2025, 6, 1))),
+        reading(5, 30000),
+    ])
+    assert picked_miles(families, 42000) == [30000]
+    assert picked_miles(families, 42000, date(2018, 1, 1)) == [41001]
+    assert [test.miles for test in history_for(families, "YARIS", REGISTERED, 42000)] == [41000]
+
+
+@pytest.mark.parametrize(
+    "make, model, belongs",
+    [
+        ("FORD", "FIESTA", True),
+        ("FORD", "FIESTA ZETEC", True),
+        ("FORD", "FIESTA VAN", False),
+        ("FORD", "FIESTAVAL", False),
+        ("VAUXHALL", "FIESTA", False),
+    ],
+)
+def test_family_rule(build, make, model, belongs):
+    families = build([reading(1, 41000, make=make, model=model)])
+    assert picked_miles(families, 42000) == ([41000] if belongs else [])
+
+
+def test_latest_test_decides_family_and_year(build):
+    later = on(date(2025, 6, 1))
+    families = build([
+        # Car 1 was a van from 2018 at its first test. Car 2 became a van at its latest one.
+        reading(1, 30000, model="FIESTA VAN", first_use_date=date(2018, 3, 1)), reading(1, 35000, **later),
+        reading(2, 40000), reading(2, 41000, model="FIESTA VAN", **later),
+    ])
+    assert picked_miles(families, 42000) == [30000, 35000]
+    assert picked_miles(families, 42000, date(2018, 6, 1)) == []
+
+
+def test_passed_retest_counts_in_a_family_history(build):
+    assert history_for(build([FAILED, RETEST]), "FIESTA", REGISTERED, 50000) == [
+        MotTest(date(2024, 6, 1), True, 50000, (PADS_FAIL,))
+    ]
+
+
+@pytest.mark.parametrize(
+    "family, registered, miles",
+    [("FIESTA", None, 60000), ("FIESTA", REGISTERED, None), ("FOCUS", REGISTERED, 60000)],
+)
+def test_no_history_without_a_date_a_mileage_or_a_known_family(build, family, registered, miles):
+    families = build([{}])
+    assert history_for(families, "FIESTA", REGISTERED, 60000)
+    assert history_for(families, family, registered, miles) == []
+
+
+def test_command_builds_the_family_file(printed, tmp_path):
+    out_path = tmp_path / "layer4" / "family_histories.parquet"
+    lines = printed(
+        [reading(1, 41000), reading(1, 48000, **on(date(2025, 6, 1))), reading(2, 30000),
+         reading(3, 30000, model="FOCUS")],
+        "--build", f"--output={out_path}",
+    )
+    assert len(lines) == 1 and lines[0].startswith("2 cars, ")
+    assert picked_miles(load_family_histories(out_path), 50000) == [41000, 48000]

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Used car check</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<main id="app" v-cloak>
+  <header>
+    <h1>Which of these used cars is worth a look?</h1>
+    <p>We compare each asking price with similar cars and read the MOT record. You get a plain answer, with the numbers behind it.</p>
+
+    <form @submit.prevent="search">
+      <div class="field">
+        <label for="family">Model</label>
+        <select id="family" v-model="form.family" required>
+          <option v-for="family in families" :key="family" :value="family">{{ readable(family) }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="budget">Budget (£)</label>
+        <input id="budget" type="number" min="1" v-model="form.budget" required>
+      </div>
+      <div class="field">
+        <label for="max-miles">Top mileage</label>
+        <input id="max-miles" type="number" min="1" v-model="form.max_miles" required>
+      </div>
+      <div class="field">
+        <label for="miles-per-year">Miles you drive a year</label>
+        <input id="miles-per-year" type="number" min="0" v-model="form.miles_per_year" aria-describedby="miles-hint">
+        <small id="miles-hint">Leave empty to use an average.</small>
+      </div>
+      <button :disabled="loading">{{ loading ? "Searching…" : "Search" }}</button>
+    </form>
+  </header>
+
+  <div role="status">
+    <div v-if="loading" class="waiting">
+      <p>Checking each car against similar cars and its MOT record. This takes about 10 seconds.</p>
+      <div class="progress"></div>
+    </div>
+    <p v-else-if="result && !result.cars.length && !result.stopped_early">No cars match this search.</p>
+    <h2 v-else-if="result && result.cars.length">{{ result.cars.length }} {{ readable(result.family) }} {{ result.cars.length === 1 ? "car" : "cars" }} checked</h2>
+  </div>
+  <p v-if="error" class="notice" role="alert">{{ error }}</p>
+
+  <template v-if="result">
+    <p v-if="result.stopped_early" class="notice">The search stopped early, so some cars may be missing. {{ result.stopped_early }}</p>
+
+    <article v-for="({ car, verdict, price, model_risk: model, record, cost_per_year: cost, limits, top_picks }, index) in result.cars" :key="index">
+      <div class="verdict" :class="tones[verdict]">
+        <h3>{{ verdict }}</h3>
+        <ul v-if="top_picks.length" class="picks">
+          <li v-for="pick in top_picks" :key="pick">Top pick: {{ pick }}</li>
+        </ul>
+      </div>
+
+      <div class="car">
+        <p class="name">{{ car.make }} {{ car.model }}</p>
+        <p class="asking">{{ price.asking === null ? "–" : money(price.asking) }} <span>asking price</span></p>
+        <ul>
+          <li v-if="car.registered">Registered {{ car.registered.slice(0, 4) }}</li>
+          <li v-if="car.fuel">{{ car.fuel }}</li>
+          <li v-if="car.engine_litres">{{ car.engine_litres.toFixed(1) }} litre engine</li>
+          <li v-if="car.miles !== null">{{ whole(car.miles) }} miles</li>
+        </ul>
+      </div>
+
+      <div class="blocks">
+        <section>
+          <h4>Price against similar cars</h4>
+          <p v-for="sentence in price.sentences" :key="sentence">{{ sentence }}</p>
+          <template v-if="price.position">
+            <div class="scale" aria-hidden="true">
+              <div class="range" :style="scale(price).range"></div>
+              <div class="marker" :style="scale(price).marker"></div>
+            </div>
+            <ul class="legend">
+              <li class="key-marker">This car: {{ money(price.asking) }}</li>
+              <li class="key-range">Similar cars: {{ money(price.p25) }} to {{ money(price.p75) }}</li>
+            </ul>
+          </template>
+        </section>
+
+        <section>
+          <h4>This car's record</h4>
+          <p v-for="sentence in record.sentences" :key="sentence">{{ sentence }}</p>
+          <ul v-if="record.flags.length" class="flags">
+            <li v-for="flag in record.flags" :key="flag.name">
+              {{ flag.sentence }}
+              <span class="ask">Ask the seller: {{ flag.question }}</span>
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>This model's MOT defect record versus similar cars</h4>
+          <p v-for="sentence in model.sentences" :key="sentence">{{ sentence }}</p>
+        </section>
+
+        <section>
+          <h4>Yearly cost to own</h4>
+          <p v-for="sentence in cost.sentences" :key="sentence">{{ sentence }}</p>
+          <dl v-if="!cost.no_cost_reason">
+            <div><dt>Value lost</dt><dd>{{ money(cost.value_lost) }}</dd></div>
+            <div><dt>Fuel</dt><dd>{{ money(cost.fuel) }}</dd></div>
+            <div><dt>Tax</dt><dd>{{ money(cost.tax) }}</dd></div>
+          </dl>
+        </section>
+      </div>
+
+      <p class="limits">{{ limits.join(" ") }}</p>
+    </article>
+
+    <p>Calls used today: {{ whole(result.calls_today) }} of {{ whole(result.max_calls_per_day) }}</p>
+  </template>
+
+  <footer>Data powered by MarketCheck. MOT data: DVSA, Open Government Licence.</footer>
+</main>
+</body>
+</html>

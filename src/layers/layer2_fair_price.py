@@ -123,8 +123,10 @@ def fair_price(car: Car, search: Search, today: date, config: dict[str, Any]) ->
         return PriceVerdict(None, reason, car.price, n_similar=count)
 
     # The keys may be "25" or "25.0".
-    percentiles = {float(key): value for key, value in stats["percentiles"].items()}
-    p25, p50, p75 = percentiles[25], percentiles[50], percentiles[75]
+    percentiles = {float(key): value for key, value in (stats.get("percentiles") or {}).items()}
+    p25, p50, p75 = percentiles.get(25), percentiles.get(50), percentiles.get(75)
+    if None in (p25, p50, p75):
+        return PriceVerdict(None, "price statistics not available", car.price, n_similar=count)
     if (p75 - p25) / p50 > limits["max_spread"]:
         reason = "prices of similar cars are too spread out"
         return PriceVerdict(None, reason, car.price, p25, p50, p75, n_similar=count)
@@ -229,7 +231,8 @@ def main() -> None:
             rows.append(row)
     except marketcheck.MarketCheckError as error:
         print(f"Stopped early: {error}")
-    print_summary(rows, ad_names["families"], marketcheck.calls_made(mc_config), mc_config["max_calls"])
+    calls = marketcheck.calls_made(mc_config)
+    print_summary(rows, ad_names["families"], calls, mc_config["max_calls_per_day"])
 
 
 if __name__ == "__main__":

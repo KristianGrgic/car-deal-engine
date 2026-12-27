@@ -250,3 +250,9 @@ def test_holding_years_come_from_the_config():
 def test_fuel_price_comes_from_the_config():
     config = {**CONFIG, "fuel_prices": {"petrol": 200, "diesel": 100}}
     assert cost(config=config).fuel == pounds(1527.49)  # 763.7431 litres x 2.00
+
+
+def test_no_price_for_the_older_car_when_the_answer_has_no_percentiles():
+    search = FakeSearch()
+    del search.stats["percentiles"]
+    assert cost(search=search).no_cost_reason == "no price for the older car"

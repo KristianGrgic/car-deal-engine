@@ -115,7 +115,7 @@ def _future_prices(
     if stats["count"] < layer2_config["no_verdict"]["min_similar"]:
         return None
     # The keys may be "25" or "25.0".
-    percentiles = {float(key): value for key, value in (stats["percentiles"] or {}).items()}
+    percentiles = {float(key): value for key, value in (stats.get("percentiles") or {}).items()}
     prices = percentiles.get(25), percentiles.get(50), percentiles.get(75)
     return None if None in prices else prices
 

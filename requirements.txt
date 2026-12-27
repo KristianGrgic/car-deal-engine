@@ -1,2 +1,4 @@
 duckdb
+fastapi
 pytest
+uvicorn

@@ -192,6 +192,23 @@ def test_no_similar_cars(stats):
     )
 
 
+@pytest.mark.parametrize(
+    "percentiles",
+    [
+        {},  # no percentiles in the answer
+        {"percentiles": None},
+        {"percentiles": {}},
+        {"percentiles": {"25": None, "50": 8800, "75": 9400}},
+        {"percentiles": {"25": 8200, "50": None, "75": 9400}},
+        {"percentiles": {"25": 8200, "50": 8800, "75": None}},
+    ],
+)
+def test_enough_similar_cars_without_percentiles(percentiles):
+    assert verdict_for({"count": 61, **percentiles}) == PriceVerdict(
+        None, "price statistics not available", 8995, None, None, None, None, 61, False
+    )
+
+
 def test_answer_without_price_statistics_is_an_error():
     with pytest.raises(KeyError):
         fair_price(FIESTA, lambda params: {"stats": {}}, TODAY, CONFIG)

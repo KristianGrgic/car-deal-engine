@@ -6,17 +6,20 @@ All data here is SYNTHETIC: a fake server on 127.0.0.1, a made-up key and made-u
 import json
 import threading
 import tomllib
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, quote_plus, urlsplit
 
 import pytest
 
+from src.ingest import marketcheck
 from src.ingest.marketcheck import MarketCheckError, calls_made, read_api_key, search
 
 CONFIG = tomllib.loads(Path("config/marketcheck.toml").read_text())
 KEY = "SYNTHETIC+key/123"  # + and / look different inside an address
 PARAMS = {"make": "Ford", "model": "Fiesta", "rows": 0}
+TODAY, YESTERDAY = "2026-12-27", "2026-12-26"
 STATS_ANSWER = {"num_found": 12, "stats": {"price": {"count": 12, "median": 7995}}}
 
 KEPT = {
@@ -24,6 +27,7 @@ KEPT = {
     "miles": 41000,
     "vehicle_registration_date": "2019-03-01",
     "build": {"make": "Ford", "model": "Fiesta", "engine_size": 1.0},
+    "seller_type": "dealer",
 }
 DROPPED = {
     "id": "synthetic-1",
@@ -39,6 +43,11 @@ DROPPED_TEXTS = [
     "ring Sam", "Synthetic Motors", "01632 960000", "ads@example.com", "ZZ19ZZZ", "Sam Synthetic",
     "Faketown", "ads.example.com", "photos.example.com", "Call Sam after six",
 ]
+
+
+@pytest.fixture(autouse=True)
+def today(monkeypatch):
+    monkeypatch.setattr(marketcheck, "_today", lambda: TODAY)
 
 
 @pytest.fixture
@@ -58,7 +67,7 @@ def server():
         def log_message(self, *args):
             pass
 
-    with HTTPServer(("127.0.0.1", 0), Handler) as fake:
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as fake:
         fake.requests, fake.status, fake.body = [], 200, json.dumps(STATS_ANSWER)
         fake.missing_bytes = 0
         thread = threading.Thread(target=fake.serve_forever, args=(0.01,))  # poll often, stop fast
@@ -99,10 +108,10 @@ def test_only_the_call_count_is_on_disk(server, config, tmp_path):
     search(PARAMS, config, KEY)
     search(PARAMS, config, KEY)
 
-    # One file that holds only the number, so no key, no question and no part of an answer.
+    # One file that holds only the date and the number, so no key, no question and no part of an answer.
     files = [path for path in tmp_path.rglob("*") if path.is_file()]
     assert files == [tmp_path / "marketcheck" / "calls.txt"]
-    assert files[0].read_text() == "2"
+    assert files[0].read_text() == f"{TODAY} 2"
 
 
 def test_only_the_listed_fields_survive(server, config):
@@ -138,8 +147,8 @@ def test_null_listings_are_returned_unchanged(server, config):
     assert search(PARAMS, config, KEY) == {"num_found": 0, "listings": None}
 
 
-def test_call_limit_stops_the_next_question(server, config):
-    config["max_calls"] = 2
+def test_call_limit_holds_within_one_day(server, config):
+    config["max_calls_per_day"] = 2
     search({"make": "Ford"}, config, KEY)
     search({"make": "Toyota"}, config, KEY)
 
@@ -149,12 +158,74 @@ def test_call_limit_stops_the_next_question(server, config):
     assert calls_made(config) == 2
 
 
-def test_counter_continues_from_the_file(config):
+@pytest.mark.parametrize(
+    "written, before, after",
+    [
+        (f"{TODAY} 41", 41, 42),
+        (f"{YESTERDAY} 100", 0, 1),  # yesterday's limit was used up
+        ("219", 0, 1),  # the old format: a total without a date
+    ],
+)
+def test_only_the_count_of_today_in_the_file_counts(server, config, written, before, after):
+    config["max_calls_per_day"] = 100
     counter = Path(config["calls_file"])
     counter.parent.mkdir()
-    counter.write_text("41")
+    counter.write_text(written)
+
+    assert calls_made(config) == before
     search({"make": "Ford"}, config, KEY)
-    assert counter.read_text() == "42"
+    assert counter.read_text() == f"{TODAY} {after}"
+    assert len(server.requests) == 1
+
+
+def test_call_limit_holds_for_searches_at_the_same_time(server, config):
+    config["max_calls_per_day"] = 20
+    start = threading.Barrier(8)
+
+    def ask_five_questions(thread: int) -> list[str]:
+        start.wait()
+        refusals = []
+        for number in range(5):
+            try:
+                search({"make": f"Synthetic {thread}-{number}"}, config, KEY)
+            except MarketCheckError as error:
+                refusals.append(str(error))
+        return refusals
+
+    with ThreadPoolExecutor(8) as pool:
+        refusals = [text for texts in pool.map(ask_five_questions, range(8)) for text in texts]
+
+    assert len(server.requests) == 20
+    assert calls_made(config) == 20
+    assert refusals == ["Daily call limit reached: 20 of 20 calls made today"] * 20
+
+
+def test_reader_never_sees_an_unfinished_counter(config, monkeypatch):
+    monkeypatch.setattr(marketcheck, "_fetch", lambda params, config, api_key: {})
+    config["max_calls_per_day"] = 3000
+    search(PARAMS, config, KEY)
+
+    def make_calls():
+        for _ in range(2000):
+            search(PARAMS, config, KEY)
+
+    with ThreadPoolExecutor(1) as pool:
+        writer = pool.submit(make_calls)
+        seen = []
+        while not writer.done():
+            seen.append(calls_made(config))
+        writer.result()
+
+    assert seen and 0 not in seen
+    assert calls_made(config) == 2001
+
+
+def test_sandbox_config_stays_away_from_the_live_service():
+    sandbox = tomllib.loads(Path("config/marketcheck_sandbox.toml").read_text())
+    assert urlsplit(sandbox["base_url"]).hostname == "api.sandbox.marketcheck.com"
+    assert urlsplit(CONFIG["base_url"]).hostname == "api.marketcheck.com"
+    assert sandbox["api_key_name"] == "MARKETCHECK_SANDBOX_API_KEY"
+    assert sandbox["calls_file"] != CONFIG["calls_file"]
 
 
 def test_failed_request_counts(server, config):

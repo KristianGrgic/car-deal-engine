@@ -549,3 +549,16 @@ No account exists. Status words: **docs** = stated there, **not stated** = the p
   `build.performance_co2` a whole number. The client keeps `build`, so both reach the
   calculation. The top-level `co2_emissions` is not kept.
 - The result of milestone 4 is in `docs/layer5-milestone4.md`.
+
+## 13. Milestone 5 (27 December 2026)
+
+- The histories of the five model families are extracted once into
+  `data/processed/layer4/family_histories.parquet` (not in git): 4,372,754 cars, 8,456,902
+  tests, 167 MB, built in 48 seconds with `.venv/bin/python -m src.ingest.mot_histories --build`.
+  A lookup for one ad takes about 10 milliseconds.
+- A search through the interface takes about 9 to 11 seconds for 10 cars, because the
+  questions to the price source go out one after another.
+- On the live service, 4 of 20 ads in two searches carried a write-off category.
+- The sandbox returned what looks like the same ad twice in one result, in spite of
+  `dedup=true`. Not seen on the live service so far.
+- The result of milestone 5 is in `docs/layer6-milestone5.md`.
