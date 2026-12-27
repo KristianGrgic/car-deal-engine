@@ -119,3 +119,27 @@ Choices made while building Milestone 3, not stated in the brief:
   repeatable with a seed.
 - The wording of the sentences and questions in `config/layer4.toml` is a draft. It needs
   the lawyer's review that the brief asks for.
+
+## 2026-12-27: Milestone 4, cost to own
+
+Decided by Kristian after the checks in `docs/data-notes.md`, section 12.
+
+| # | Topic | Decision | Reason |
+|---|---|---|---|
+| 22 | Repairs | No amount in pounds. The yearly cost covers value lost, fuel and tax, and is labelled "without repairs and insurance". Beside it the engine shows how often cars of the same age, mileage and fuel record a serious MOT defect, and the figure for this model | No source gives repair costs. The MOT data gives how often defects occur, which is real. This replaces the placeholder table of the brief |
+| 23 | Miles per year when the buyer gives none | Petrol 4,900, diesel 6,900, hybrid 7,000 (new starting values, in `config/`) | Medians from our MOT data: the miles between two normal tests 300 to 430 days apart, 27.5 million pairs. The brief had no sourced default |
+| 24 | Hybrid and electric cars | Hybrids: the fuel cost is marked unreliable. Electric cars: no cost to own yet | The price source does not separate plug-in hybrids from the others. The brief leaves electric cars for later |
+| 25 | Call limit | Raised from 250 to 500 for the milestone 4 trial | 219 calls were used. The plan includes 1,000 free calls |
+| 26 | Extra tax for cars with a list price over £40,000 | Not applied | An ad does not show the list price. It concerns few cars of the five families |
+
+Choices made while building Milestone 4, not stated in the brief:
+
+- The cost calculation checks the ad itself before it asks for the older car's price. No
+  cost is given for a written-off car, or when make, model, fuel, mileage, registration
+  date, engine size, fuel consumption or the needed CO2 value is missing.
+- A CO2 value or a fuel consumption of 0 counts as missing.
+- A value lost below zero is kept. It means the older cars ask more than this car.
+- The mileage is decided once and used for both the fuel cost and the older car.
+- The defect rate beside the cost is for petrol and diesel cars only, as the model record
+  (decision 20).
+- New starting value `litres_per_gallon = 4.54609`, because ads give miles per gallon.

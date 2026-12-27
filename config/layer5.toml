@@ -1,0 +1,71 @@
+# Starting values for Layer 5, "cost to own".
+# Sources: docs/PROJECT_BRIEF.md section 4, docs/decisions.md 22 to 26, docs/data-notes.md section 12.
+# Log every change in docs/decisions.md. Repairs and insurance are not part of the cost.
+
+holding_years = 3
+real_world_uplift = 1.2            # real driving uses more fuel than the official figure
+litres_per_gallon = 4.54609        # imperial gallon, for miles per gallon
+unreliable_fuels = ["Petrol Electric Hybrid"]   # plug-in hybrids cannot be told apart from other hybrids
+
+[fuels]                            # the price source's fuel name to the pump fuel
+Petrol = "petrol"
+Diesel = "diesel"
+"Petrol Electric Hybrid" = "petrol"
+
+[fuel_prices]                      # pence per litre, UK weekly road fuel prices, week of 21 December 2026
+petrol = 148.3
+diesel = 181.7
+
+[miles_per_year]                   # medians from the MOT data (decision 23), used when the buyer gives none
+Petrol = 4900
+Diesel = 6900
+"Petrol Electric Hybrid" = 7000
+
+[tax]                              # 12-month rates, gov.uk vehicle tax rate tables, in force from 1 April 2026
+flat_rate_from = 2017-04-01
+flat_rate = 200
+co2_bands_from = 2001-03-01
+band_k_cap_before = 2006-03-23     # cars over 225 g/km registered before this date pay the 201 to 225 rate
+band_k_cap_co2 = 225
+small_engine_cc = 1549
+small_engine_rate = 230
+large_engine_rate = 375
+
+[[tax.co2_bands]]
+up_to = 100
+rate = 20
+[[tax.co2_bands]]
+up_to = 110
+rate = 20
+[[tax.co2_bands]]
+up_to = 120
+rate = 35
+[[tax.co2_bands]]
+up_to = 130
+rate = 170
+[[tax.co2_bands]]
+up_to = 140
+rate = 200
+[[tax.co2_bands]]
+up_to = 150
+rate = 225
+[[tax.co2_bands]]
+up_to = 165
+rate = 275
+[[tax.co2_bands]]
+up_to = 175
+rate = 325
+[[tax.co2_bands]]
+up_to = 185
+rate = 360
+[[tax.co2_bands]]
+up_to = 200
+rate = 410
+[[tax.co2_bands]]
+up_to = 225
+rate = 445
+[[tax.co2_bands]]
+up_to = 255
+rate = 760
+[[tax.co2_bands]]
+rate = 790

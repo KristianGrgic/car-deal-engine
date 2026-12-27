@@ -518,3 +518,34 @@ No account exists. Status words: **docs** = stated there, **not stated** = the p
 - 3,067 of the 4,441 class 4 defect ids have no advisory wording, and no advisory on a class 4
   normal test uses one of them.
 - The result of milestone 3 is in `docs/layer4-milestone3.md`.
+
+## 12. Preparing milestone 4, cost to own (checked on 27 December 2026)
+
+- **Fuel consumption is in the ad.** On 500 sandbox ads of the five families, `build.combined_mpg`
+  is filled for 98.4%, `build.performance_co2` for 93.6%, the top-level `co2_emissions` for
+  99.0% and `build.euro_status` for 99.4%. So the official fuel consumption files are not needed.
+  Their download page could not be read anyway, and their figures are "at the user's own risk".
+- **Vehicle tax**, 12-month single payment, from `https://www.gov.uk/vehicle-tax-rate-tables`
+  (the linked rate sheet says "from 1 April 2026"):
+  - Registered on or after 1 April 2017: £200 a year from the second year, the same for petrol,
+    diesel, hybrid and electric. Cars with a list price over £40,000 (electric: £50,000) pay
+    £440 more for five years. An ad does not show the list price.
+  - Registered 1 March 2001 to 31 March 2017, by CO2 in g/km: up to 100 £20; 101 to 110 £20;
+    111 to 120 £35; 121 to 130 £170; 131 to 140 £200; 141 to 150 £225; 151 to 165 £275;
+    166 to 175 £325; 176 to 185 £360; 186 to 200 £410; 201 to 225 £445; 226 to 255 £760;
+    over 255 £790. Cars over 225 registered before 23 March 2006 pay the 201 to 225 rate.
+  - Registered before 1 March 2001: £230 up to 1,549 cc, £375 above.
+  - No diesel surcharge and no hybrid discount on these yearly rates.
+- **Fuel prices**, weekly government figures, Open Government Licence
+  (`https://www.gov.uk/government/statistics/weekly-road-fuel-prices`): week of 21 December
+  2026, unleaded 148.3p a litre, diesel 181.7p a litre.
+- **Electricity**, Ofgem price cap: 26.32p per kWh until 31 December 2026, 32.69p from
+  1 January 2027. The brief leaves electric cars for later.
+- **Hybrids:** the price source does not separate mild, full and plug-in hybrids (the
+  `powertrain_type` facet is empty). The brief says plug-in fuel costs are unreliable.
+- **Future value** needs one more question to the price source per car: the prices of the
+  same model when it is older and has more miles.
+- Seen on the sandbox and on live ads: `build.combined_mpg` is a decimal number and
+  `build.performance_co2` a whole number. The client keeps `build`, so both reach the
+  calculation. The top-level `co2_emissions` is not kept.
+- The result of milestone 4 is in `docs/layer5-milestone4.md`.

@@ -3,16 +3,18 @@ DVSA results. The name tables are the real ones.
 """
 
 import tomllib
+from datetime import date
 from pathlib import Path
 
 import duckdb
 import pytest
 
-from src.joins.model_record import ModelRecord, load_units, model_record
+from src.joins.model_record import ModelRecord, defect_rate, load_baseline, load_units, model_record
 
 NAMES = tomllib.loads(Path("src/joins/ad_names.toml").read_text())
 FAMILIES = tomllib.loads(Path("src/joins/model_families.toml").read_text())
-BUCKET_CC = tomllib.loads(Path("config/layer3.toml").read_text())["groups"]["engine_bucket_cc"]
+GROUPS = tomllib.loads(Path("config/layer3.toml").read_text())["groups"]
+BUCKET_CC = GROUPS["engine_bucket_cc"]
 
 FEWER, SAME, MORE = "fewer defects than similar cars", "about the same", "more defects than similar cars"
 # year, family, fuel, engine_bucket, tests, R_core, low_core, high_core, has_score_core, label_core
@@ -137,3 +139,59 @@ def test_engine_bucket(units, litres, expected):
 )
 def test_no_record(units, make, model, fuel, litres, reason):
     assert record(units, make, model, fuel, litres) == no_record(reason)
+
+
+TODAY = date(2026, 12, 27)
+REGISTERED = date(2019, 6, 15)  # 7 years old on TODAY
+BASELINE = {
+    ("PE", 6, 40000): 0.06,
+    ("PE", 7, 20000): 0.05,
+    ("PE", 7, 40000): 0.07,
+    ("PE", 7, 60000): 0.09,
+    ("PE", 7, 160000): 0.21,
+    ("DI", 7, 40000): 0.08,
+    ("HY", 7, 40000): 0.04,
+}
+
+
+def test_load_baseline_keeps_the_latest_year(tmp_path):
+    path = tmp_path / "baseline.parquet"
+    with duckdb.connect() as con:
+        # serious_any and p_any differ from the core values, so a mix-up would show.
+        con.execute(
+            """
+            COPY (
+                SELECT * REPLACE (p_core::DOUBLE AS p_core, p_any::DOUBLE AS p_any) FROM (VALUES
+                    (2024, 7, 40000, 'PE', 1000, 90, 300, 0.09, 0.30),
+                    (2024, 8, 40000, 'PE', 1000, 95, 300, 0.095, 0.30),  -- only in the older year
+                    (2025, 7, 40000, 'PE', 1000, 70, 200, 0.07, 0.20),
+                    (2025, 7, 160000, 'DI', 1000, 210, 400, 0.21, 0.40)
+                ) AS cells (year, age, mileage_band, fuel, tests, serious_core, serious_any, p_core, p_any)
+            ) TO $path (FORMAT parquet)
+            """,
+            {"path": str(path)},
+        )
+    assert load_baseline(path) == {("PE", 7, 40000): 0.07, ("DI", 7, 160000): 0.21}
+
+
+@pytest.mark.parametrize(
+    "fuel, registered, miles, expected",
+    [
+        ("Petrol", REGISTERED, 42000, 0.07),  # age 7, band 40,000
+        ("Diesel", REGISTERED, 42000, 0.08),
+        ("Petrol", REGISTERED, 39999, 0.05),  # band 20,000
+        ("Petrol", REGISTERED, 40000, 0.07),
+        ("Petrol", REGISTERED, 60000, 0.09),
+        ("Petrol", REGISTERED, 170000, 0.21),  # top band
+        ("Petrol", REGISTERED, 230000, 0.21),
+        ("Petrol", date(2019, 12, 27), 42000, 0.07),  # turns 7 today
+        ("Petrol", date(2019, 12, 28), 42000, 0.06),  # turns 7 tomorrow
+        ("Petrol Electric Hybrid", REGISTERED, 42000, None),
+        (None, REGISTERED, 42000, None),
+        ("Petrol", None, 42000, None),
+        ("Petrol", REGISTERED, None, None),
+        ("Diesel", REGISTERED, 90000, None),  # no such cell
+    ],
+)
+def test_defect_rate(fuel, registered, miles, expected):
+    assert defect_rate(fuel, registered, miles, TODAY, NAMES, BASELINE, GROUPS) == expected

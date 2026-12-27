@@ -5,6 +5,7 @@ differently, so the join uses a hand-made table: src/joins/ad_names.toml. How th
 made: docs/layer3-milestone1.md.
 """
 
+from datetime import date
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -68,3 +69,36 @@ def model_record(
     bucket = (round(engine_litres * 1000) + engine_bucket_cc // 2) // engine_bucket_cc * engine_bucket_cc
     too_few = ModelRecord(no_record_reason="too few MOT tests for this model and engine")
     return units.get((family, names["fuels"][fuel], bucket), too_few)
+
+
+def load_baseline(path: Path) -> dict[tuple[str, int, int], float]:
+    """Share of tests with a serious core defect in the latest year, by fuel, age and mileage band."""
+    with duckdb.connect() as con:
+        rows = con.execute(
+            """
+            SELECT fuel, age, mileage_band, p_core
+            FROM read_parquet($path)
+            WHERE year = (SELECT max(year) FROM read_parquet($path))
+            """,
+            {"path": str(path)},
+        ).fetchall()
+    return {(fuel, age, band): share for fuel, age, band, share in rows}
+
+
+def defect_rate(
+    fuel: str | None,
+    registered: date | None,
+    miles: int | None,
+    today: date,
+    names: dict[str, Any],
+    baseline: dict[tuple[str, int, int], float],
+    groups: dict[str, Any],
+) -> float | None:
+    """Share of MOT tests with a serious core defect, for all cars of the same fuel, age and mileage."""
+    if fuel not in names["fuels"] or registered is None or miles is None:
+        return None
+    birthday_to_come = (today.month, today.day) < (registered.month, registered.day)
+    age = today.year - registered.year - birthday_to_come
+    width = groups["mileage_band_width"]
+    band = min(miles // width * width, groups["mileage_band_top"])
+    return baseline.get((names["fuels"][fuel], age, band))
